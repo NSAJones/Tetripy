@@ -5,7 +5,7 @@ import configparser, json
 import timer as t
 import sprites as s
 import grid as g
-import figure,easing,ui
+import figure, easing, ui, asyncio
 
 V = pg.Vector2
 V3 = pg.Vector3
@@ -492,14 +492,18 @@ fonts = s.Fonts()
 scenes = Scenes()
 
 # Main game loop
-while True:
+async def main():
+    while True:
+        window.update()
+        events.update(window.dt)
+        timer.update(window.dt)
 
-    window.update()
-    events.update(window.dt)
-    timer.update(window.dt)
+        styles.draw_background(window.dt,window,sprites)
+        scenes.update(window.dt,window,styles,events,sprites,fonts)
 
-    styles.draw_background(window.dt,window,sprites)
-    scenes.update(window.dt,window,styles,events,sprites,fonts)
+        await asyncio.sleep(0)
+
+asyncio.run(main())
 
     
     
