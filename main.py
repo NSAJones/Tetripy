@@ -17,7 +17,7 @@ class Window:
 
     def __init__(self) -> None:
         
-        #Dimensions of the window and game. Game dimensinons will be
+        #Dimensions of the window and game. Game dimensions will be
         #scaled to fit into the center of the window and will be the
         #size of the game in pixels
         self.window_dims = V(640*2,360*2)
@@ -426,7 +426,7 @@ class Scenes:
                                            pg.Rect(0,0,180,100),
                                            5)
         self.menu_buttons.center_to(window.game_dims/2)
-
+        self.menu_buttons.set_greyed("credits",True)
         self.option_buttons = ui.Button_List({"resolution":"resolution",
                                               "fullscreen":"fullscreen",
                                               "master":"master volume",
@@ -447,6 +447,7 @@ class Scenes:
                                            list(range(0,101,10)))
         self.option_buttons.set_option_btn("fx",
                                            list(range(0,101,10)))
+        self.option_buttons.set_greyed("keybinds",True)
 
 
     def game(self,dt,window,styles,events,sprites,fonts):

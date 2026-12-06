@@ -85,11 +85,9 @@ class Fonts:
         for (ss_name,spritesheet) in self.spritesheets.items():
             self.fonts[ss_name] = Font(spritesheet,char_order,ss_name,V(7,9))
 
-    def draw_font(self,text,rect,window,type="oldschool",center=False):        # Draws text within a rect
+    def draw_font(self,text,rect,window,type="oldschool",center=False,alpha=255):        # Draws text within a rect
         if type not in self.fonts.keys():
             raise ValueError("type parameter is not the name of a font")
-
-        
 
         draw_pos = V(rect.topleft)
         word_list = list(text.split(" "))
@@ -130,6 +128,7 @@ class Fonts:
 
                     for c in w:
                         image = font.letter_images[c]
+                        image.set_alpha(alpha)
                         window.blit(image,draw_rect)
                         draw_rect.left += char_dims[0]
                     

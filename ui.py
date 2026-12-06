@@ -25,6 +25,8 @@ class Button:
         self.transition_time = 0
         self.transition_time_max = 0.25
 
+        self.greyed = False
+
     def lerp_colour(self,t:float,colour1:pg.Color,colour2:pg.Color):
         # Lerp alpha and rgb of colour separately
 
@@ -48,8 +50,10 @@ class Button:
 
         # Button activation happens on key release rather than press
 
-        # Mouse collision code
-        if (self.draw_rect.collidepoint(events.get_mouse_pos(window)) and
+        # Mouse collision code if not grayed
+        if self.greyed:
+            pass
+        elif (self.draw_rect.collidepoint(events.get_mouse_pos(window)) and
             events.mouse_focus):
             
             if events.mouse_down:
@@ -121,7 +125,10 @@ class Button:
         window.blit(surf,self.draw_rect,window)
 
         # Draw font
-        fonts.draw_font(self.text,self.rect,window,center=True)
+        if self.greyed:
+            fonts.draw_font(self.text,self.rect,window,center=True,alpha=255//2)
+        else:
+            fonts.draw_font(self.text,self.rect,window,center=True)
 
     # Functions used for keyboard only controls
     def focus(self):
@@ -142,6 +149,9 @@ class Button:
     def pressed_response(self,dt,window,fonts,events):
         pass
 
+    def set_greyed(self,greyed_type):
+        self.greyed = greyed_type
+    
     def __repr__(self) -> str:
         return f"Button({self.text},{self.rect})"
 
@@ -168,9 +178,7 @@ class OptionButton(Button):
     
     def select_option(self,object):
         self.option_select = self.option_list.index(object)
-
-        
-        
+       
 
 class Button_List:
     def __init__(self,button_names:dict,rect:pg.Rect
@@ -197,10 +205,44 @@ class Button_List:
             self.button_order.append(name)
 
     def up(self):
-        self.focused = max(0,self.focused-1)
+        # try to get the next in the list
+        next = max(0,self.focused-1)
+        button = self.button_dict[list(self.button_dict.keys())[next]]
+
+        # if the next in the list is greyed out, go to the one after that
+        while button.greyed is True:
+
+            prev = int(next)
+            next = max(0,next-1)
+
+            # if all of the next buttons are greyed out, keep the current button
+            if prev == next:
+                next = self.focused
+                break
+
+            button = self.button_dict[list(self.button_dict.keys())[next]]
+
+        self.focused = next
         
     def down(self):
-        self.focused = min(len(self.button_dict.keys())-1,self.focused+1)
+        # try to get the next in the list
+        next = min(len(self.button_dict.keys())-1,self.focused+1)
+        button = self.button_dict[list(self.button_dict.keys())[next]]
+
+        # if the next in the list is greyed out, go to the one after that
+        while button.greyed is True:
+
+            prev = int(next)
+            next = min(len(self.button_dict.keys())-1,next+1)
+
+            # if all of the next buttons are greyed out, keep the current button
+            if prev == next:
+                next = self.focused
+                break
+
+            button = self.button_dict[list(self.button_dict.keys())[next]]
+
+        self.focused = next
 
     def update(self,dt,window,fonts,events):
 
@@ -274,6 +316,10 @@ class Button_List:
             button.original_text = new_text
         else:
             button.text = new_text
+
+    def set_greyed(self,id,greyed_type):
+        button = self.button_dict[id]
+        button.set_greyed(greyed_type)
 
         
 
