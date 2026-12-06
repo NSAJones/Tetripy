@@ -54,6 +54,8 @@ class Grid:
 
         self.score = Score()
 
+        self.game_over = False
+
         self.update_bag(styles)
         self.next_piece(styles)
     
@@ -100,7 +102,7 @@ class Grid:
             self.active_figure.alpha = 255
 
         #Get ghost pos (hard drop translation)
-
+    
         ghost_check = V(0,0)
         while self.valid_pos(ghost_check + V(0,1)):
             ghost_check += V(0,1)
@@ -120,7 +122,14 @@ class Grid:
         self.score.score_drop(self.active_figure.pos[1],soft_drop)
 
         self.next_piece(styles)
+
+    def update_ghost(self):
+        ghost_check = V(0,0)
+        while self.valid_pos(ghost_check + V(0,1)):
+            ghost_check += V(0,1)
         
+        self.ghost_pos = V(ghost_check)
+    
     def get_blocks(self,pos_only=False):
         block_list = []
         for (row_num,row) in self.block_dict.items():
@@ -277,9 +286,14 @@ class Grid:
 
         self.active_figure = self.next_figures.pop(0)
         self.active_figure.pos = V(self.drop_pos)
+        self.active_figure.update_block_pos()
         self.update_bag(styles)
 
         self.used_swap = False
+
+        #check spawn pos is valid i.e. if game is lost
+        if not self.valid_pos():
+            self.game_over = True
     
     def draw_widgets(self,dt,window,sprites,fonts):
 
@@ -405,6 +419,9 @@ class Grid:
             self.score_lines()
             self.animate_time = 0
 
+    def reset_game(self,window,styles):
+        self.__init__(window,styles)
+
     def update_rows(self):
         #moves blocks to their proper row in block_dict
 
@@ -427,10 +444,9 @@ class Grid:
             self.update_input(dt,events,styles)
             self.update_gravity(dt,events,styles)
 
-            
-            
-            self.active_figure.ghost(window,sprites,self.rect.topleft,self.ghost_pos)
             self.active_figure.update(window,sprites,self.rect.topleft)
+            self.update_ghost()
+            self.active_figure.ghost(window,sprites,self.rect.topleft,self.ghost_pos)
         else:
             self.animate_scoring(dt,window,styles,sprites)
 

@@ -277,8 +277,6 @@ class Events:
         elif rel_movement == (0,0) and self.pressed_keys != []:
             self.mouse_focus = False
             pg.mouse.set_visible(False)
-        
-
 
     def key_held(self,key_map_id):
         """
@@ -414,6 +412,7 @@ class Scenes:
         self.scenes = {"main_menu":self.main_menu,
                        "game":self.game,
                        "options":self.options,
+                       "game_over":self.game_over
                        }
         self.current_scene = "main_menu"
 
@@ -434,7 +433,9 @@ class Scenes:
                                               "fx":"fx volume",
                                               "keybinds":"change keybinds",
                                               "apply":"apply changes",
-                                              "back":"go back"},
+                                              "back":"resume",
+                                              "main_menu":"main menu",
+                                              "quit":"quit game"},
                                               pg.Rect(0,0,180,100),5)
         self.option_buttons.center_to(window.game_dims/2)
         self.option_buttons.set_option_btn("resolution",
@@ -448,18 +449,40 @@ class Scenes:
         self.option_buttons.set_option_btn("fx",
                                            list(range(0,101,10)))
         self.option_buttons.set_greyed("keybinds",True)
+        self.option_buttons.set_greyed("back",True)
+        self.option_buttons.set_greyed("main_menu",False)
+
+        self.in_game = False
+
+        self.game_over_buttons = ui.Button_List({"retry":"try again",
+                                                "main_menu":"main menu",
+                                                "quit":"quit game"},
+                                                pg.Rect(0,0,180,100),5)
+        self.game_over_buttons.center_to(window.game_dims/2)
 
 
     def game(self,dt,window,styles,events,sprites,fonts):
+        self.in_game = True
         self.grid.update(dt,window,styles,events,sprites,fonts)
+        if events.key_pressed("pause"):
+            self.option_buttons.set_greyed("back",False)
+            self.option_buttons.set_greyed("main_menu",False)
+            self.current_scene = "options"
+
+        if self.grid.game_over:
+            self.current_scene = "game_over"
+        
 
     def main_menu(self,dt,window,styles,events,sprites,fonts):
+        self.in_game = False
         self.menu_buttons.update(dt,window,fonts,events)
 
         match self.menu_buttons.get_pressed():
             case "play":
                 self.current_scene = "game"
             case "options":
+                self.option_buttons.set_greyed("back",True)
+                self.option_buttons.set_greyed("main_menu",False)
                 self.current_scene = "options"
             case "quit":
                 quit()
@@ -469,10 +492,32 @@ class Scenes:
 
         match self.option_buttons.get_pressed():
             case "back":
-                self.current_scene = "main_menu"
+                if self.in_game:
+                    self.current_scene = "game"
+                else:
+                    self.current_scene = "main_menu"
             case "keybinds":
                 pass
                 # self.current_scene = "keybinds"
+            case "quit":
+                quit()
+            case "main_menu":
+                self.current_scene = "main_menu"
+
+    def game_over(self,dt,window,styles,events,sprites,fonts):
+        self.game_over_buttons.update(dt,window,fonts,events)
+
+        match self.game_over_buttons.get_pressed():
+            case "main_menu":
+                self.grid.reset_game(window,styles)
+                self.current_scene = "main_menu"
+                self.in_game = False
+            case "retry":
+                self.grid.reset_game(window,styles)
+                self.current_scene = "game"
+            case "quit":
+                quit()
+
 
     def update(self,dt,window,styles,events,sprites,fonts):
         self.scenes[self.current_scene](dt,window,styles,events,sprites,fonts)
