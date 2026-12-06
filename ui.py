@@ -118,11 +118,11 @@ class Button:
         self.draw_rect.height += self.padding[1]*2
         self.draw_rect.center = self.rect.center
 
-        surf = pg.Surface(self.draw_rect.size).convert()
+        surf = pg.Surface(self.draw_rect.size).convert_alpha()
         surf.fill(current_colour)
         surf.set_alpha(current_colour.a)
 
-        window.blit(surf,self.draw_rect,window)
+        window.blit(surf,self.draw_rect)
 
         # Draw font
         if self.greyed:

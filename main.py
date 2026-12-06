@@ -32,6 +32,9 @@ class Window:
         self.window = pg.display.set_mode(self.window_dims)
         self.mode = None
 
+        self.background = pg.Surface(self.window_dims)
+        self.foreground = pg.Surface(self.window_dims)
+
         #Variables about the clock and the games FPS
         self.fps = 65
         self.clock = pg.time.Clock()
@@ -108,7 +111,7 @@ class Window:
         #Update scale as window dimensions might have changed
         self.update_scale()
 
-    def blit(self,surf,dest,offset=V(0,0),scale_rect=True,special_flags=0):
+    def blit(self,surf:pg.Surface,dest:pg.Rect,offset=V(0,0),scale_rect=True,special_flags=0,behind=False):
         """
         Shorthand for drawing to the window, also scaled to draw to
         the window
@@ -123,27 +126,36 @@ class Window:
 
         """
 
+        dest.topleft = V(dest.topleft) + (offset*self.scale)
+
         #Scale the surface and rect based on scale_rect
         if scale_rect:
             surf = pg.transform.scale_by(surf,self.scale)
             dest = self.scale_rect(dest)
 
+
         #Draw surface to window
-        self.window.blit(surf,dest,None,special_flags)
+        if behind:
+            self.background.blit(surf,dest.topleft,None,special_flags)
+        else:
+            self.foreground.blit(surf,dest.topleft,None,special_flags)
+        
     
-    def blit_precise(self,surf,topleft,size):
+    def blit_precise(self,surf:pg.Surface,topleft:V,size:V,behind=False):
         """draw scaled image precisely, as scaled rects are int only"""
 
         topleft *= self.scale
         topleft += self.game_rect.topleft
 
-        size *=self.scale
+        size *= self.scale
 
         surf = pg.transform.scale_by(surf,self.scale)
         rect = pg.Rect(topleft,size)
 
-
-        self.window.blit(surf,rect)
+        if behind:
+            self.background.blit(surf,rect)
+        else:
+            self.foreground.blit(surf,rect)
 
     def fill_corners(self):
         # Fill in corners of game window
@@ -168,6 +180,10 @@ class Window:
         if self.dt > 1:
             self.dt = 1/60
 
+        self.window.blit(self.background,(0,0))
+
+        self.window.blit(self.foreground,(0,0))
+
         self.fill_corners()
 
         pg.display.flip()
@@ -175,9 +191,11 @@ class Window:
         self.window.fill(V3(0,0,0))
         self.window.fill(V3(0,0,80),self.game_rect)
 
-    
+        self.background = pg.Surface(self.window.get_rect().size).convert_alpha()
+        self.background.fill((0,0,0,0))
 
-
+        self.foreground = pg.Surface(self.window.get_rect().size).convert_alpha()
+        self.foreground.fill((0,0,0,0))
 
 class Events:
     """Class that manages key inputs and key names"""
@@ -405,8 +423,6 @@ class Keybinds(Preferences):
     def start(self):
         pass
 
-    
-
 class Scenes:
     def __init__(self) -> None:
         self.scenes = {"main_menu":self.main_menu,
@@ -460,20 +476,29 @@ class Scenes:
                                                 pg.Rect(0,0,180,100),5)
         self.game_over_buttons.center_to(window.game_dims/2)
 
+        self.snapshot_surf = pg.Surface((1,1))
+        self.snapshot_offset = V(40,40)
+        self.snapshot_timer = 0
+        self.snapshot_timer_max = 3
 
-    def game(self,dt,window,styles,events,sprites,fonts):
+    def game(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
         self.in_game = True
         self.grid.update(dt,window,styles,events,sprites,fonts)
-        if events.key_pressed("pause"):
+
+        if self.grid.game_over:
+            self.take_snapshot(window)
+            self.current_scene = "game_over"
+
+        elif events.key_pressed("pause"):
             self.option_buttons.set_greyed("back",False)
             self.option_buttons.set_greyed("main_menu",False)
             self.current_scene = "options"
+            self.take_snapshot(window)
 
-        if self.grid.game_over:
-            self.current_scene = "game_over"
+        
         
 
-    def main_menu(self,dt,window,styles,events,sprites,fonts):
+    def main_menu(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
         self.in_game = False
         self.menu_buttons.update(dt,window,fonts,events)
 
@@ -484,11 +509,13 @@ class Scenes:
                 self.option_buttons.set_greyed("back",True)
                 self.option_buttons.set_greyed("main_menu",False)
                 self.current_scene = "options"
+                self.take_snapshot(window)
             case "quit":
                 quit()
     
-    def options(self,dt,window,styles,events,sprites,fonts):
+    def options(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
         self.option_buttons.update(dt,window,fonts,events)
+        self.draw_snapshot(dt,window)
 
         match self.option_buttons.get_pressed():
             case "back":
@@ -504,8 +531,9 @@ class Scenes:
             case "main_menu":
                 self.current_scene = "main_menu"
 
-    def game_over(self,dt,window,styles,events,sprites,fonts):
+    def game_over(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
         self.game_over_buttons.update(dt,window,fonts,events)
+        self.draw_snapshot(dt,window)
 
         match self.game_over_buttons.get_pressed():
             case "main_menu":
@@ -519,8 +547,29 @@ class Scenes:
                 quit()
 
 
-    def update(self,dt,window,styles,events,sprites,fonts):
+    def update(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
         self.scenes[self.current_scene](dt,window,styles,events,sprites,fonts)
+
+    def take_snapshot(self,window:Window):
+        # takes a still snapshot of the current foreground
+        self.snapshot_surf = window.foreground.copy().convert_alpha()
+
+        self.snapshot_timer = 0
+
+    def draw_snapshot(self,dt:float,window:Window):
+        self.snapshot_timer += dt
+
+        t = easing.ease_out_cubic(min(self.snapshot_timer,self.snapshot_timer_max)/self.snapshot_timer_max)
+        
+        offset = easing.lerp(t,V(0,0),self.snapshot_offset)
+        
+        alpha = easing.lerp(t,200,100)
+        self.snapshot_surf.set_alpha(alpha)
+        
+        window.blit(self.snapshot_surf,window.window.get_rect(),offset,False,0,True)
+
+        
+
 
     
 

@@ -335,7 +335,7 @@ class Styles:
 
                 draw_pos += offset_vector
 
-                window.blit_precise(sprite,draw_pos,V(sprite.get_size()))
+                window.blit_precise(sprite,draw_pos,V(sprite.get_size()),True)
 
 
 
