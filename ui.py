@@ -43,13 +43,17 @@ class Button:
 
         return pg.Color(*arguments)
 
-    def update(self,dt,window,fonts,events):
+    def update(self,dt,window,fonts,events,sound):
         self.activated = False
         self.focused_activated = False
         current_colour = self.base_colour
 
+        # Sound on initial hover
+        if ((self.draw_rect.collidepoint(events.get_mouse_pos(window)) and
+            events.mouse_focus) or self.focused) and self.transition_time == 0 and not self.greyed:
+            sound.play_sound("click.ogg",0.2)
+        
         # Button activation happens on key release rather than press
-
         # Mouse collision code if not grayed
         if self.greyed:
             pass
@@ -58,6 +62,7 @@ class Button:
             
             if events.mouse_down:
                 self.pressed = True
+
 
             if events.mouse_up:
                 self.pressed = False
@@ -75,10 +80,11 @@ class Button:
                 t = self.transition_time/self.transition_time_max                
                 current_colour = self.lerp_colour(t,self.base_colour,
                                                   self.hover_colour)
-            
-
         # Keyboard only code
         elif self.focused:
+            # Play sound on initial focus
+            
+
             self.transition_time = min(self.transition_time_max,
                                        self.transition_time+dt)
             
@@ -102,11 +108,12 @@ class Button:
             elif not self.focused_pressed and self.focused_pressed_last:
                 self.focused_activated = True
                 self.focused_pressed_last = False
-            
-        # No animation if uh um uhhe uhhhhhhhhhhhhhhhhhhhhhhhh
+
+        # No animations/action if not focused/hovered
         else:
             self.transition_time = 0
             self.pressed = False
+        
         
         self.pressed_response(dt,window,fonts,events)
 
@@ -117,7 +124,7 @@ class Button:
         self.draw_rect.width += self.padding[0]*2
         self.draw_rect.height += self.padding[1]*2
         self.draw_rect.center = self.rect.center
-
+        
         surf = pg.Surface(self.draw_rect.size).convert_alpha()
         surf.fill(current_colour)
         surf.set_alpha(current_colour.a)
@@ -129,6 +136,10 @@ class Button:
             fonts.draw_font(self.text,self.rect,window,center=True,alpha=255//2)
         else:
             fonts.draw_font(self.text,self.rect,window,center=True)
+
+        # Sound on activation
+        if (self.activated or self.focused_activated):
+            sound.play_sound("switch.ogg",0.5)
 
     # Functions used for keyboard only controls
     def focus(self):
@@ -244,7 +255,7 @@ class Button_List:
 
         self.focused = next
 
-    def update(self,dt,window,fonts,events):
+    def update(self,dt,window,fonts,events,sounds):
 
         # keyboard only controls
         if events.mouse_focus == False:
@@ -286,7 +297,7 @@ class Button_List:
                     button.focused = False
 
             button.rect.topleft = V(draw_pos)
-            button.update(dt,window,fonts,events)
+            button.update(dt,window,fonts,events,sounds)
 
             draw_pos += V(0,button.rect.height+(button.padding[1]*2)+self.gap)
 

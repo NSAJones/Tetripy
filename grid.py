@@ -41,13 +41,14 @@ class Grid:
         self.lock_time_max = 1
         self.gravity_time = 0
         self.gravity_time_max = 0.8
-        self.gravity_time_max_held = 0.05
+        self.gravity_time_max_held = 0.005
 
         self.dir_held_time = 0
         self.dir_held_max = 0.25
-        self.dir_held_skip = 0.17
+        self.dir_held_skip = 0.27
 
         self.animate_time = 0
+        self.animate_length = 0.5
         self.scored_lines = []
 
         self.block_dict = {}
@@ -69,7 +70,7 @@ class Grid:
         small_game_rect = pg.Rect((0,0),window.game_dims)
         self.rect.center = small_game_rect.center
     
-    def update_gravity(self,dt,events,styles):
+    def update_gravity(self,dt,events,styles,sounds):
         #Updates gravity and checks if figure should lock
 
         #If down key is held, gravity progresses faster
@@ -97,7 +98,7 @@ class Grid:
 
             if self.lock_time > self.lock_time_max:
                 self.lock_time = 0
-                self.set_figure(styles)
+                self.set_figure(styles,sounds)
         else:
             self.active_figure.alpha = 255
 
@@ -109,15 +110,24 @@ class Grid:
         
         self.ghost_pos = V(ghost_check)
     
-    def set_figure(self,styles,soft_drop=True):
-        #Destroy current figure and put it into block_list
-
+    def set_figure(self,styles,sounds,soft_drop=True):
+        # Destroy current figure and put it into block_list
         for block in self.active_figure.block_list:
             row_num = int(block.pos[1])
             if row_num not in self.block_dict.keys():
                 self.block_dict[row_num] = []
             self.block_dict[row_num].append(block)
 
+        # Play placing sound
+        sounds.play_sound_shuffle(
+            [
+                "medium_block_1.ogg",
+                "medium_block_2.ogg",
+                "medium_block_3.ogg"
+            ],0.5
+        )
+
+        # Update score widget
         self.score_update()
         self.score.score_drop(self.active_figure.pos[1],soft_drop)
 
@@ -142,7 +152,7 @@ class Grid:
         
         return block_list
 
-    def update_input(self,dt,events,styles):
+    def update_input(self,dt,events,styles,sounds):
         #  Handles the different inputs into the game
 
         if events.key_pressed("left") and self.valid_pos(V(-1,0)):
@@ -179,11 +189,12 @@ class Grid:
         if events.key_pressed("rotate_clock"):
             self.last_move_rotation = True
             self.lock_time = 0
-            self.rotate()
+            self.rotate(sounds)
+
         elif events.key_pressed("rotate_anti_clock"):
             self.last_move_rotation = True
             self.lock_time = 0
-            self.rotate(False)
+            self.rotate(sounds,False)
         
         if events.key_pressed("hard_drop"):
             
@@ -194,7 +205,7 @@ class Grid:
             self.last_move_rotation = False
             self.active_figure.pos += hard_check
             self.active_figure.update_block_pos()
-            self.set_figure(styles,False)
+            self.set_figure(styles,sounds,False)
 
         
         if events.key_pressed("hold_block") and not self.used_swap:
@@ -210,12 +221,12 @@ class Grid:
             self.used_swap = True
             self.held_figure.pos = V(0,0)
 
-    def rotate(self,clockwise=True):
-        #Rotates active figure and uses wall kick data when needed
+    def rotate(self,sounds,clockwise=True):
+        # Rotates active figure and uses wall kick data when needed
 
         origin_rot= int(self.active_figure.rotation)
 
-        #rotate clockwise or counter-clockwise
+        # rotate clockwise or counter-clockwise
 
         new_rot = None
         if clockwise:
@@ -233,7 +244,7 @@ class Grid:
         self.active_figure.rotation = new_rot
         self.active_figure.update_block_pos()
 
-        #use wallkick data to check if rotation is possible
+        # use wallkick data to check if rotation is possible
 
         if not self.valid_pos():
             valid_translation = None
@@ -246,6 +257,14 @@ class Grid:
                 self.active_figure.rotation = origin_rot
             else:
                 self.active_figure.pos += translation
+
+        # Play sound on spin
+        sounds.play_sound_shuffle(
+            ["light_block_1.ogg",
+             "light_block_2.ogg",
+             "light_block_3.ogg",
+             ],0.5
+        )
 
     def valid_pos(self,offset=V(0,0)):
         #check if offset/rotation is valid
@@ -320,7 +339,7 @@ class Grid:
                 if len(row) >= self.grid_dims[0]:
                     self.scored_lines.append(row_num)
 
-    def score_lines(self):
+    def score_lines(self,sounds):
         # Score lines
 
         # Check for t spins
@@ -351,12 +370,12 @@ class Grid:
             if active_corners >= 3:
                 if facing_corners == 2:
                     #t spin mini
-                    self.score.score_spin(len(self.scored_lines),True)
+                    self.score.score_spin(len(self.scored_lines),sounds,True)
                 else:
                     #t spin 
-                    self.score.score_spin(len(self.scored_lines),False)
+                    self.score.score_spin(len(self.scored_lines),sounds,False)
         elif len(self.scored_lines)>0:
-            self.score.score_lines(len(self.scored_lines))
+            self.score.score_lines(len(self.scored_lines),sounds)
 
         
         # Delete blocks in full rows
@@ -371,15 +390,19 @@ class Grid:
         self.update_rows()
         self.scored_lines = []
 
-    def animate_scoring(self,dt,window,styles,sprites):
+    def animate_scoring(self,dt,window,styles,sprites,sounds):
         self.animate_time += dt
 
         score_anim = styles.get_score_anim()
         anim_len = len(score_anim)
 
-        delay = 0.6/anim_len
+        offset = (self.animate_length*0.2)/9
+        delay = (self.animate_length*0.8)/anim_len
+
+        #delay = 0.3/anim_len
+        #offset = 0.05
         single_delay = delay * anim_len
-        offset = 0.02
+        
         max_delay_all = (single_delay * offset) * self.grid_dims[0]
 
         start_time = 0
@@ -387,9 +410,6 @@ class Grid:
         for x in range(int(self.grid_dims[0])):
 
             end_time = start_time + single_delay
-            
-            
-
 
             if self.animate_time < start_time:
                 for row in self.scored_lines:
@@ -412,11 +432,9 @@ class Grid:
                     window.blit(sprite,block_rect)
             
             start_time += single_delay*offset
-
-                
-                    
+           
         if self.animate_time >= end_time:
-            self.score_lines()
+            self.score_lines(sounds)
             self.animate_time = 0
 
     def reset_game(self,window,styles):
@@ -435,20 +453,20 @@ class Grid:
                 self.block_dict[row_num] = []
             self.block_dict[row_num].append(block)
         
-    def update(self,dt,window,styles,events,sprites,fonts):
+    def update(self,dt,window,styles,events,sprites,fonts,sounds):
         fill_surf = pg.Surface(self.rect.size)
         fill_surf.fill((0,0,10))
         window.blit(fill_surf,self.rect)
 
         if len(self.scored_lines) == 0:
-            self.update_input(dt,events,styles)
-            self.update_gravity(dt,events,styles)
+            self.update_input(dt,events,styles,sounds)
+            self.update_gravity(dt,events,styles,sounds)
 
             self.active_figure.update(window,sprites,self.rect.topleft)
             self.update_ghost()
             self.active_figure.ghost(window,sprites,self.rect.topleft,self.ghost_pos)
         else:
-            self.animate_scoring(dt,window,styles,sprites)
+            self.animate_scoring(dt,window,styles,sprites,sounds)
 
         for (row,blocks) in self.block_dict.items():
                 if row not in self.scored_lines:
@@ -456,8 +474,6 @@ class Grid:
                         block.update(window,sprites,self.rect.topleft)
 
         self.draw_widgets(dt,window,sprites,fonts)
-
-
 
 class Score:
     def __init__(self) -> None:
@@ -485,7 +501,7 @@ class Score:
         self.combo = 0
 
 
-    def score_lines(self,lines):
+    def score_lines(self,lines,sounds):
         """Score a normal line from 1 to 4"""
 
         score_add = 0
@@ -499,11 +515,24 @@ class Score:
                 score_add = self.triple
             case 4:
                 score_add = self.quad
+
+        # Sounds
+        if score_add > 0:
+            if score_add <self.triple:
+                sounds.play_sound_shuffle(
+                    ["score_light_1.ogg","score_light_2.ogg"],
+                    0.6
+                )
+            else:
+                sounds.play_sound_shuffle(
+                    ["score_heavy_1.ogg","score_heavy_2.ogg"],
+                    0.6
+                )
         
         score_add = score_add * self.level
         self.pending_scores.append(score_add)
     
-    def score_spin(self,lines,t_spin_mini=False):
+    def score_spin(self,lines,sounds,t_spin_mini=False):
         """Score a t-spin or mini t-spin"""
 
         score_add = 0
@@ -523,6 +552,18 @@ class Score:
                     score_add = self.spin_double
                 case 3:
                     score_add = self.spin_triple
+
+        if score_add > 0:
+            if score_add <self.spin_double:
+                sounds.play_sound_shuffle(
+                    ["score_light_1.ogg","score_light_2.ogg"],
+                    0.6
+                )
+            else:
+                sounds.play_sound_shuffle(
+                    ["score_heavy_1.ogg","score_heavy_2.ogg"],
+                    0.6
+                )
         
         score_add = score_add * self.level
         self.pending_scores.append(score_add)

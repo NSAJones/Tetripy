@@ -5,6 +5,7 @@ import configparser, json
 import timer as t
 import sprites as s
 import grid as g
+import sounds as sou
 import figure, easing, ui, asyncio
 
 V = pg.Vector2
@@ -450,6 +451,7 @@ class Scenes:
                                               "keybinds":"change keybinds",
                                               "apply":"apply changes",
                                               "back":"resume",
+                                              "reset":"restart",
                                               "main_menu":"main menu",
                                               "quit":"quit game"},
                                               pg.Rect(0,0,180,100),5)
@@ -467,6 +469,7 @@ class Scenes:
         self.option_buttons.set_greyed("keybinds",True)
         self.option_buttons.set_greyed("back",True)
         self.option_buttons.set_greyed("main_menu",False)
+        self.option_buttons.set_greyed("reset",True)
 
         self.in_game = False
 
@@ -481,9 +484,9 @@ class Scenes:
         self.snapshot_timer = 0
         self.snapshot_timer_max = 3
 
-    def game(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
+    def game(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts,sounds):
         self.in_game = True
-        self.grid.update(dt,window,styles,events,sprites,fonts)
+        self.grid.update(dt,window,styles,events,sprites,fonts,sounds)
 
         if self.grid.game_over:
             self.take_snapshot(window)
@@ -495,16 +498,15 @@ class Scenes:
             self.current_scene = "options"
             self.take_snapshot(window)
 
-        
-        
-
-    def main_menu(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
+    def main_menu(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts,sounds):
         self.in_game = False
-        self.menu_buttons.update(dt,window,fonts,events)
+        self.menu_buttons.update(dt,window,fonts,events,sounds)
 
         match self.menu_buttons.get_pressed():
             case "play":
+                self.grid.reset_game(window,styles)
                 self.current_scene = "game"
+                self.option_buttons.set_greyed("reset",False)
             case "options":
                 self.option_buttons.set_greyed("back",True)
                 self.option_buttons.set_greyed("main_menu",False)
@@ -513,8 +515,8 @@ class Scenes:
             case "quit":
                 quit()
     
-    def options(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
-        self.option_buttons.update(dt,window,fonts,events)
+    def options(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts,sounds):
+        self.option_buttons.update(dt,window,fonts,events,sounds)
         self.draw_snapshot(dt,window)
 
         match self.option_buttons.get_pressed():
@@ -530,14 +532,17 @@ class Scenes:
                 quit()
             case "main_menu":
                 self.current_scene = "main_menu"
+                self.option_buttons.set_greyed("reset",True)
+            case "reset":
+                self.grid.reset_game(window,styles)
+                self.current_scene = "game"
 
-    def game_over(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
-        self.game_over_buttons.update(dt,window,fonts,events)
+    def game_over(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts,sounds):
+        self.game_over_buttons.update(dt,window,fonts,events,sounds)
         self.draw_snapshot(dt,window)
 
         match self.game_over_buttons.get_pressed():
             case "main_menu":
-                self.grid.reset_game(window,styles)
                 self.current_scene = "main_menu"
                 self.in_game = False
             case "retry":
@@ -547,8 +552,8 @@ class Scenes:
                 quit()
 
 
-    def update(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts):
-        self.scenes[self.current_scene](dt,window,styles,events,sprites,fonts)
+    def update(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts,sounds):
+        self.scenes[self.current_scene](dt,window,styles,events,sprites,fonts,sounds)
 
     def take_snapshot(self,window:Window):
         # takes a still snapshot of the current foreground
@@ -583,6 +588,7 @@ preferences = Preferences()
 sprites = s.Sprites()
 styles = s.Styles(sprites)
 fonts = s.Fonts()
+sounds = sou.Sounds()
 
 scenes = Scenes()
 
@@ -594,7 +600,7 @@ async def main():
         timer.update(window.dt)
 
         styles.draw_background(window.dt,window,sprites)
-        scenes.update(window.dt,window,styles,events,sprites,fonts)
+        scenes.update(window.dt,window,styles,events,sprites,fonts,sounds)
 
         await asyncio.sleep(0)
 
