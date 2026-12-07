@@ -39,6 +39,9 @@ class Grid:
 
         self.lock_time = 0
         self.lock_time_max = 1
+        self.lock_rotations = 0
+        self.lock_rotation_limit = 15
+
         self.gravity_time = 0
         self.gravity_time_max = 0.8
         self.gravity_time_max_held = 0.005
@@ -59,7 +62,23 @@ class Grid:
 
         self.update_bag(styles)
         self.next_piece(styles)
-    
+
+        self.level = 1
+        self.lines_cleared = 0
+
+    def calc_speed(self):
+        # Calculates speed curve (https://tetris.wiki/Marathon)
+
+        speed = (0.8-((self.level-1)*0.007))**(self.level-1)
+        return speed
+
+    def update_level(self,lines):
+        for l in range(lines):
+            self.lines_cleared += 1
+            if self.lines_cleared == 10:
+                self.level += 1
+                self.lines_cleared = 0
+
     def update_rect(self,window):
         #Update rect to size of window.game_dims
 
@@ -71,19 +90,21 @@ class Grid:
         self.rect.center = small_game_rect.center
     
     def update_gravity(self,dt,events,styles,sounds):
-        #Updates gravity and checks if figure should lock
+        # Updates gravity and checks if figure should lock,
+        # calculates gravity via calc_speed
 
-        #If down key is held, gravity progresses faster
+        # If down key is held, gravity progresses 2 times faster
 
         if ((events.key_held("down") and 
-            self.gravity_time > self.gravity_time_max_held)
-            or (self.gravity_time > self.gravity_time_max)):
+            self.gravity_time > self.calc_speed()/10)
+            or (self.gravity_time > self.calc_speed())):
 
             self.gravity_time = 0
 
             if self.valid_pos(V(0,1)):
                 self.active_figure.pos += V(0,1)
                 self.lock_time = 0
+                self.lock_rotations = 0
 
         else:
             self.gravity_time += dt
@@ -93,12 +114,15 @@ class Grid:
         if not self.valid_pos(V(0,1)):
             t = self.lock_time/self.lock_time_max
             self.active_figure.alpha = easing.lerp(t,255,100)
-            
             self.lock_time += dt
 
-            if self.lock_time > self.lock_time_max:
+            if (self.lock_time > self.lock_time_max or
+                self.lock_rotations >= self.lock_rotation_limit):
+
                 self.lock_time = 0
+                self.lock_rotations = 0
                 self.set_figure(styles,sounds)
+
         else:
             self.active_figure.alpha = 255
 
@@ -191,10 +215,16 @@ class Grid:
             self.lock_time = 0
             self.rotate(sounds)
 
+            if not self.valid_pos(V(0,1)):
+                self.lock_rotations += 1
+
         elif events.key_pressed("rotate_anti_clock"):
             self.last_move_rotation = True
             self.lock_time = 0
             self.rotate(sounds,False)
+
+            if not self.valid_pos(V(0,1)):
+                self.lock_rotations += 1
         
         if events.key_pressed("hard_drop"):
             
@@ -217,10 +247,13 @@ class Grid:
                 self.held_figure = self.active_figure
                 self.active_figure = temp
                 self.active_figure.pos = V(self.drop_pos)
+
+            self.held_figure.rotation = 0
+            self.held_figure.pos = V(0,0)
+            self.held_figure.update_block_pos()
             
             self.used_swap = True
-            self.held_figure.pos = V(0,0)
-
+            
     def rotate(self,sounds,clockwise=True):
         # Rotates active figure and uses wall kick data when needed
 
@@ -327,7 +360,7 @@ class Grid:
             f.update(window,sprites,side_stuff_rect.topleft)
             side_stuff_rect.top += side_stuff_rect.height
         
-        self.score.update(dt,window,fonts,V(side_stuff_rect.topleft))
+        self.score.update(dt,window,fonts,self.level,V(side_stuff_rect.topleft))
 
     def score_update(self):
         # Checks if grid can score
@@ -377,9 +410,14 @@ class Grid:
         elif len(self.scored_lines)>0:
             self.score.score_lines(len(self.scored_lines),sounds)
 
+
         
         # Delete blocks in full rows
         for row_num in self.scored_lines:
+            self.lines_cleared += 1
+            if self.lines_cleared > 10:
+                self.level += 1
+                self.lines_cleared = 0
             del self.block_dict[row_num]
             for i in range(row_num,-1,-1):
                 if i in self.block_dict.keys():
@@ -494,8 +532,10 @@ class Score:
         self.combo_score = 50
 
         self.pending_scores = []
+        self.pending_scores_type = []
         self.pending_timer = 0
         self.pending_timer_max = 4
+        self.pending_timer_max_smaller = 1.5
 
         self.level = 1
         self.combo = 0
@@ -505,16 +545,21 @@ class Score:
         """Score a normal line from 1 to 4"""
 
         score_add = 0
+        score_type = ""
 
         match lines:
             case 1:
                 score_add = self.single
+                score_type = "single"
             case 2:
                 score_add = self.double
+                score_type = "double"
             case 3:
                 score_add = self.triple
+                score_type = "triple"
             case 4:
                 score_add = self.quad
+                score_type = "quad"
 
         # Sounds
         if score_add > 0:
@@ -531,27 +576,34 @@ class Score:
         
         score_add = score_add * self.level
         self.pending_scores.append(score_add)
+        self.pending_scores_type.append(score_type)
     
     def score_spin(self,lines,sounds,t_spin_mini=False):
         """Score a t-spin or mini t-spin"""
 
         score_add = 0
+        score_type = ""
 
         if t_spin_mini:
             match lines:
                 case 1:
                     score_add = self.m_spin_single
+                    score_type = "mini t-spin single"
                 case 2:
                     score_add = self.m_spin_double
+                    score_type = "mini t-spin double"
 
         else:
             match lines:
                 case 1:
                     score_add = self.spin_single
+                    score_type = "t-spin single"
                 case 2:
                     score_add = self.spin_double
+                    score_type = "t-spin double"
                 case 3:
                     score_add = self.spin_triple
+                    score_type = "t-spin triple"
 
         if score_add > 0:
             if score_add <self.spin_double:
@@ -567,20 +619,30 @@ class Score:
         
         score_add = score_add * self.level
         self.pending_scores.append(score_add)
+        self.pending_scores_type.append(score_type)
     
     def score_drop(self,cells,soft_drop=False):
         if soft_drop:
             self.pending_scores.append(int(cells))
         else:
             self.pending_scores.append(int(cells*2))
+        self.pending_scores_type.append("")
 
 
-    def update(self,dt,window,fonts,offset=V(0,0)):
+    def update(self,dt,window,fonts,level,offset=V(0,0)):
         font_height = fonts.char_dims[1]
         font_rect = pg.Rect(offset,V(1000,font_height))
 
+        fonts.draw_font("LEVEL",font_rect,window)
+        font_rect.topleft += V(0,font_height)
+
+        fonts.draw_font(str(level),font_rect,window)
+        font_rect.topleft += V(0,font_height)
+
         fonts.draw_font("SCORE",font_rect,window)
         font_rect.topleft += V(0,font_height)
+
+        max_timer = self.pending_timer_max
 
         animation_time_total = (self.pending_timer_max/
                                 (1+(len(self.pending_scores)/2)))
@@ -594,17 +656,19 @@ class Score:
             fonts.draw_font(str(add_score),font_rect,window)
 
             for i,score in enumerate(self.pending_scores):
+                score_type = self.pending_scores_type[i]
                 font_rect.topleft += V(0,font_height)
 
                 if i == 0:
                     new_score = int(easing.lerp(t,score,0))
-                    fonts.draw_font(f"+{new_score}",font_rect,window)
+                    fonts.draw_font(f"+{new_score} {score_type}",font_rect,window)
 
                     if self.pending_timer >= animation_time_total:
                         self.score += self.pending_scores.pop(0)
+                        self.pending_scores_type.pop(0)
                         self.pending_timer = 0
                 else:
-                    fonts.draw_font(f"+{score}",font_rect,window)
+                    fonts.draw_font(f"+{score} {score_type}",font_rect,window)
         else:
             fonts.draw_font(str(self.score),font_rect,window)
             self.pending_timer = 0
