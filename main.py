@@ -140,8 +140,7 @@ class Window:
             self.background.blit(surf,dest.topleft,None,special_flags)
         else:
             self.foreground.blit(surf,dest.topleft,None,special_flags)
-        
-    
+           
     def blit_precise(self,surf:pg.Surface,topleft:V,size:V,behind=False):
         """draw scaled image precisely, as scaled rects are int only"""
 
@@ -207,21 +206,22 @@ class Events:
         self.held_keys = []
         self.held_keys_time = {}
         self.pressed_keys = []
+        self.ctrl_set = 0
 
         #Key map id assignments, one key map id can have multiple keys,
         #key names are at https://www.pygame.org/docs/ref/key.html
-        self.key_map = {"up":["w","up arrow"],
-                        "down":["s","down arrow"],
-                        "left":["a","left arrow"],
-                        "right":["d","right arrow"],
+        self.key_map = {"up":["w","up"],
+                        "down":["s","down"],
+                        "left":["a","left"],
+                        "right":["d","right"],
                         "enter":["return"],
-                        "rotate_clock":["w","up arrow"],
-                        "rotate_anti_clock":["z",
-                                             "right control",
-                                             "left control"],
-                        "hard_drop":["space","1"],
-                        "hold_block":["c",
-                                      "right shift",
+                        "rotate_clock":["w","up"],
+                        "rotate_anti_clock":["right ctrl",
+                                             "z"
+                                             "left ctrl"],
+                        "hard_drop":["space"],
+                        "hold_block":["right shift",
+                                      "c",
                                       "left shift"],
                         "pause":["escape"]}
 
@@ -312,7 +312,7 @@ class Events:
 
         # Multiple keys can be in one key map id, check held keys for
         # each key in given key map id
-        for key in self.key_map[key_map_id]:
+        for i,key in enumerate(self.key_map[key_map_id]):
             if key in self.held_keys:
                 key_held = True
         
@@ -333,11 +333,21 @@ class Events:
 
         # Multiple keys can be in one key map id, check pressed keys for
         # each key in given key map id
-        for key in self.key_map[key_map_id]:
+        for i,key in enumerate(self.key_map[key_map_id]):
+
             if key in self.pressed_keys:
+                if len(self.key_map[key_map_id]) > 1:
+                    self.ctrl_set = min(1,i)
                 key_pressed = True
         
         return key_pressed
+
+    def get_key_assigned(self,key_map_id):
+        options = self.key_map[key_map_id]
+        if len(options) == 1:
+            return options[0]
+        else:
+            return options[self.ctrl_set]
 
     def get_mouse_pos(self,window,scaled=True):
         pos = V(pg.mouse.get_pos())
@@ -441,7 +451,7 @@ class Scenes:
                                             "quit":"quit game"},
                                            pg.Rect(0,0,180,100),
                                            5)
-        self.menu_buttons.center_to(window.game_dims/2)
+        self.menu_buttons.center_to(window.game_dims/2,V(0,40))
         self.menu_buttons.set_greyed("credits",True)
         self.option_buttons = ui.Button_List({"resolution":"resolution",
                                               "fullscreen":"fullscreen",
@@ -500,8 +510,17 @@ class Scenes:
 
     def main_menu(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts,sounds):
         self.in_game = False
+        # draw/update buttons
         self.menu_buttons.update(dt,window,fonts,events,sounds)
 
+        # draw logo
+        logo_surf = sprites.get_sprite("sprites/logo.png","logo")
+        logo_rect = logo_surf.get_rect()
+        logo_rect.centerx = window.game_dims[0]//2
+        logo_rect.top = 30
+        window.blit(logo_surf,logo_rect)
+
+        # Events for pressing buttons and switching scenes
         match self.menu_buttons.get_pressed():
             case "play":
                 self.grid.reset_game(window,styles)
@@ -603,6 +622,8 @@ async def main():
         scenes.update(window.dt,window,styles,events,sprites,fonts,sounds)
 
         await asyncio.sleep(0)
+
+        print(events.held_keys)
 
 asyncio.run(main())
 

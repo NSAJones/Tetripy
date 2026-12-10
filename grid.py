@@ -66,6 +66,17 @@ class Grid:
         self.level = 1
         self.lines_cleared = 0
 
+        self.hud_dict = {
+            "sprites/hud_pause.png":"pause",
+            "sprites/hud_hard.png":"hard_drop",
+            "sprites/hud_soft.png":"down",
+            "sprites/hud_left.png":"left",
+            "sprites/hud_right.png":"right",
+            "sprites/hud_swap.png":"hold_block",
+            "sprites/hud_clock.png":"rotate_clock",
+            "sprites/hud_c_clock.png":"rotate_anti_clock"
+        }
+
     def calc_speed(self):
         # Calculates speed curve (https://tetris.wiki/Marathon)
 
@@ -346,8 +357,55 @@ class Grid:
         #check spawn pos is valid i.e. if game is lost
         if not self.valid_pos():
             self.game_over = True
-    
-    def draw_widgets(self,dt,window,sprites,fonts):
+
+    def hud_single(self,hud_image,topleft:V,dt,window,styles,events,sprites,fonts,sounds):
+        name = hud_image[8:-3]
+        img_surf = sprites.get_sprite(hud_image,name)
+        img_rect = img_surf.get_rect()
+        img_rect.topleft = topleft
+        window.blit(img_surf,img_rect)
+
+        text = events.get_key_assigned(self.hud_dict[hud_image])
+        if text.endswith("ctrl"):
+            text = "ctrl"
+        if text.endswith("shift"):
+            text = "shift"
+        if text == "escape":
+                    text = "esc"
+
+        font_height = fonts.char_dims[1]
+        font_rect = pg.Rect((0,0),V(fonts.char_dims[0]*5,font_height))
+        font_rect.centery = img_rect.centery
+        font_rect.left = img_rect.right
+        fonts.draw_font(text,font_rect,window)
+        
+        
+    def draw_hud_ctrls(self,dt,window,styles,events,sprites,fonts,sounds):
+        self.hud_single("sprites/hud_pause.png",V(0,0),dt,window,styles,events,sprites,fonts,sounds)
+
+        left_side = ["sprites/hud_left.png",
+                     "sprites/hud_right.png",
+                     "sprites/hud_hard.png",
+                     "sprites/hud_soft.png"]
+        right_side = ["sprites/hud_swap.png",
+                      "sprites/hud_clock.png",
+                      "sprites/hud_c_clock.png"]
+
+        img_surf = sprites.get_sprite("sprites/hud_left.png","hud_left")
+        img_rect = img_surf.get_rect()
+
+        pos = V(self.rect.right, self.rect.bottom - img_rect.height)
+        for e in right_side:
+            self.hud_single(e,pos,dt,window,styles,events,sprites,fonts,sounds)
+            pos -= V(0,img_rect.height)
+
+        pos = V(self.rect.left - (img_rect.width + (fonts.char_dims[0]*5)),
+                self.rect.bottom - img_rect.height)
+        for e in left_side:
+            self.hud_single(e,pos,dt,window,styles,events,sprites,fonts,sounds)
+            pos -= V(0,img_rect.height)
+
+    def draw_widgets(self,dt,window,styles,events,sprites,fonts,sounds):
 
         side_stuff_rect = pg.Rect(V(0,0),V(16*4,16*3))
         side_stuff_rect.top = self.rect.top
@@ -361,6 +419,7 @@ class Grid:
             side_stuff_rect.top += side_stuff_rect.height
         
         self.score.update(dt,window,fonts,self.level,V(side_stuff_rect.topleft))
+        self.draw_hud_ctrls(dt,window,styles,events,sprites,fonts,sounds)
 
     def score_update(self):
         # Checks if grid can score
@@ -490,7 +549,7 @@ class Grid:
             if row_num not in self.block_dict.keys():
                 self.block_dict[row_num] = []
             self.block_dict[row_num].append(block)
-        
+    
     def update(self,dt,window,styles,events,sprites,fonts,sounds):
         fill_surf = pg.Surface(self.rect.size)
         fill_surf.fill((0,0,10))
@@ -511,7 +570,7 @@ class Grid:
                     for block in blocks:
                         block.update(window,sprites,self.rect.topleft)
 
-        self.draw_widgets(dt,window,sprites,fonts)
+        self.draw_widgets(dt,window,styles,events,sprites,fonts,sounds)
 
 class Score:
     def __init__(self) -> None:
@@ -539,7 +598,6 @@ class Score:
 
         self.level = 1
         self.combo = 0
-
 
     def score_lines(self,lines,sounds):
         """Score a normal line from 1 to 4"""
@@ -672,9 +730,6 @@ class Score:
         else:
             fonts.draw_font(str(self.score),font_rect,window)
             self.pending_timer = 0
-        
-        
-
 
 
 

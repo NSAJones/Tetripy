@@ -317,8 +317,9 @@ class Button_List:
 
         return None
         
-    def center_to(self,center_pos):
+    def center_to(self,center_pos,offset=V(0,0)):
         self.rect.center = center_pos
+        self.rect.center = V(self.rect.center) + offset
         self.pos = V(self.rect.topleft)
     
     def change_text(self,id,new_text):

@@ -168,7 +168,7 @@ class Sprites:
         self.sprites = {}
         self.split_sprites = {}
 
-    def get_sprite(self,path,name):
+    def get_sprite(self,path,name) -> pg.Surface:
         """
         Fetches image at path, if it is already in self.sprites,
         reuse it
@@ -181,7 +181,7 @@ class Sprites:
         if path in self.sprites.keys():
             return self.sprites[name]
         else:
-            self.sprites[name] = pg.image.load(path).convert()
+            self.sprites[name] = pg.image.load(path).convert_alpha()
             return self.sprites[name]
     
     def split_spritesheet(self,name,dims):
