@@ -183,20 +183,33 @@ function show_infobox() {
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="viewport" content="height=device-height, initial-scale=1.0">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes"/>
+    <meta name="mobile-web-app-capable" content="no">
+    <meta name="apple-mobile-web-app-capable" content="no"/>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200..900&display=swap" rel="stylesheet">
 
 
     <link rel="icon" type="image/png" href="favicon.png" sizes="16x16">
 
     <style>
+        *{
+            font-family: "Unbounded", sans-serif;
+            --bold-c-1:rgb(116, 95, 233);
+            --bold-c-2:rgb(91, 255, 91);
+            --black-c:black;
+            --white-c:white;
+            transition: all 1s ease-out;
+        }
         #status {
+            
             display: inline-block;
             vertical-align: top;
             margin-top: 20px;
             margin-left: 30px;
             font-weight: bold;
-            color: rgb(120, 120, 120);
+            color: var(--bold-c-1);
         }
 
         #progress {
@@ -206,12 +219,19 @@ function show_infobox() {
 
         #infobox {
             position: fixed; /* center relative to viewport */
-            background: green;
-            color: blue;
+            background: var(--bold-c-1);
+            color: var(--white-c);
             font-weight: bold;
             padding: 12px 24px;
  /*           display: none; */
             z-index: 999999;
+
+            clip-path: polygon(
+                0% 0%,
+                calc(100% - var(--clip-size)) 0%,
+                100% var(--clip-size),
+                100% 100%,
+                0% 100%);
         }
         div.emscripten { text-align: center; }
         div.emscripten_border { border: 1px solid black; }
@@ -240,7 +260,7 @@ function show_infobox() {
             font-family: arial;
             margin: 0;
             padding: none;
-            background-color:powderblue;
+            background-color:var(--white-c);
         }
 
         .topright{
