@@ -686,6 +686,9 @@ class Score:
             self.pending_scores.append(int(cells*2))
         self.pending_scores_type.append("")
 
+    def resolve_pending(self):
+        while len(self.pending_scores) > 0:
+            self.score += self.pending_scores.pop(0)
 
     def update(self,dt,window,fonts,level,offset=V(0,0)):
         font_height = fonts.char_dims[1]

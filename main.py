@@ -448,7 +448,7 @@ class Scenes:
         self.menu_buttons = ui.Button_List({"play":"play",
                                             "options":"options",
                                             "credits":"credits",
-                                            "quit":"quit game"},
+                                            },
                                            pg.Rect(0,0,180,100),
                                            5)
         self.menu_buttons.center_to(window.game_dims/2,V(0,40))
@@ -462,8 +462,7 @@ class Scenes:
                                               "apply":"apply changes",
                                               "back":"resume",
                                               "reset":"restart",
-                                              "main_menu":"main menu",
-                                              "quit":"quit game"},
+                                              "main_menu":"main menu"},
                                               pg.Rect(0,0,180,100),5)
         self.option_buttons.center_to(window.game_dims/2)
         self.option_buttons.set_option_btn("resolution",
@@ -484,15 +483,14 @@ class Scenes:
         self.in_game = False
 
         self.game_over_buttons = ui.Button_List({"retry":"try again",
-                                                "main_menu":"main menu",
-                                                "quit":"quit game"},
+                                                "main_menu":"main menu"},
                                                 pg.Rect(0,0,180,100),5)
         self.game_over_buttons.center_to(window.game_dims/2)
 
         self.snapshot_surf = pg.Surface((1,1))
-        self.snapshot_offset = V(40,40)
+        self.snapshot_offset = V(-200,0)
         self.snapshot_timer = 0
-        self.snapshot_timer_max = 3
+        self.snapshot_timer_max = 1.5
 
     def game(self,dt:float,window:Window,styles:s.Styles,events:Events,sprites:s.Sprites,fonts:s.Fonts,sounds):
         self.in_game = True
@@ -500,6 +498,7 @@ class Scenes:
 
         if self.grid.game_over:
             self.take_snapshot(window)
+            self.grid.score.resolve_pending()
             self.current_scene = "game_over"
 
         elif events.key_pressed("pause"):
@@ -560,6 +559,16 @@ class Scenes:
         self.game_over_buttons.update(dt,window,fonts,events,sounds)
         self.draw_snapshot(dt,window)
 
+        # Draw score
+        score_rect = pg.Rect(0,0,50,fonts.char_dims[1])
+        score_rect.center = window.game_dims//2
+        score_rect.y = 70
+        text = ["SCORE",str(self.grid.score.score),"LEVEL",str(self.grid.score.level)]
+
+        for s in text:
+            fonts.draw_font(s,score_rect,window,"oldschool",True)
+            score_rect.y += fonts.char_dims[1]+3
+
         match self.game_over_buttons.get_pressed():
             case "main_menu":
                 self.current_scene = "main_menu"
@@ -587,7 +596,7 @@ class Scenes:
         
         offset = easing.lerp(t,V(0,0),self.snapshot_offset)
         
-        alpha = easing.lerp(t,200,100)
+        alpha = easing.lerp(t,200,50)
         self.snapshot_surf.set_alpha(alpha)
         
         window.blit(self.snapshot_surf,window.window.get_rect(),offset,False,0,True)
@@ -622,8 +631,6 @@ async def main():
         scenes.update(window.dt,window,styles,events,sprites,fonts,sounds)
 
         await asyncio.sleep(0)
-
-        print(events.held_keys)
 
 asyncio.run(main())
 
