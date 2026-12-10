@@ -216,13 +216,13 @@ class Events:
                         "right":["d","right"],
                         "enter":["return"],
                         "rotate_clock":["w","up"],
-                        "rotate_anti_clock":["right ctrl",
+                        "rotate_anti_clock":["j",
                                              "z"
                                              "left ctrl"],
                         "hard_drop":["space"],
-                        "hold_block":["right shift",
-                                      "c",
-                                      "left shift"],
+                        "hold_block":["k",
+                                      "x",
+                                      "right shift"],
                         "pause":["escape"]}
 
         self.mouse_down = False
